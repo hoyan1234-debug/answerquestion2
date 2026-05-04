@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>認識中醫 - 語文遊戲</title>
+    <style>
+        :root {
+            --bg-color: #f0f7f4;
+            --tcm-color: #795548;
+            --active-slot-color: #ffeaa7;
+            --error-color: #fab1a0;
+            --tab-bg: #2c3e50;
+        }
+
+        body {
+            font-family: "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-y: auto; 
+        }
+
+        /* 分頁導航列 */
+        .tab-bar {
+            width: 100%;
+            background-color: var(--tab-bg);
+            padding: 20px 0;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .tab-btn {
+            font-size: 35px;
+            padding: 15px 40px;
+            border-radius: 20px;
+            border: 4px solid transparent;
+            background-color: #ecf0f1;
+            color: #2c3e50;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .tab-btn.active {
+            background-color: #f1c40f;
+            border-color: #f39c12;
+            color: #000;
+        }
+
+        .tab-content {
+            display: none;
+            width: 100%;
+            max-width: 1200px;
+            flex-direction: column;
+            align-items: center;
+            padding-bottom: 50px;
+        }
+
+        .tab-content.active { display: flex; }
+
+        /* 共用 UI 組件 */
+        .phase-indicator {
+            font-size: 32px;
+            padding: 10px 40px;
+            border-radius: 40px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            background: #fff;
+            border: 3px solid #ccc;
+        }
+
+        .question-banner {
+            font-size: 45px;
+            color: #e74c3c;
+            background: #fadbd8;
+            padding: 15px 40px;
+            border-radius: 25px;
+            margin-bottom: 20px;
+            border: 4px solid #e74c3c;
+            font-weight: bold;
+        }
+
+        #sentence-container, #core-sentence-container {
+            background: white;
+            padding: 40px 30px;
+            border-radius: 25px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            width: 95%;
+            text-align: center;
+            font-size: 60px; 
+            font-weight: bold;
+            line-height: 1.6;
+            margin-bottom: 30px;
+            border: 5px solid #bdc3c7;
+            min-height: 180px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end; 
+            flex-wrap: wrap;
+            transition: all 0.3s ease; /* 加入平滑過渡效果 */
+        }
+
+        /* 🔥 步驟二全句放大的專屬樣式 🔥 */
+        #sentence-container.enlarged-sentence {
+            font-size: 85px; /* 文字大幅放大 */
+            padding: 60px 40px;
+            min-height: 250px;
+            margin-top: 20px;
+        }
+        #sentence-container.enlarged-sentence .sentence-part .concept-img, 
+        #sentence-container.enlarged-sentence .slot-zone .concept-img { 
+            height: 140px; /* 概念圖放大 */
+            margin-bottom: 10px; 
+        } 
+        #sentence-container.enlarged-sentence .inline-word { 
+            height: 85px; /* 字形圖放大 */
+            transform: translateY(8px); 
+        }
+
+        .sentence-part {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            margin: 0 5px;
+            vertical-align: bottom;
+        }
+
+        .slot-zone {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            min-width: 160px; 
+            height: 130px;
+            border-bottom: 8px solid #95a5a6;
+            margin: 0 10px;
+            vertical-align: bottom;
+            background: #f9f9f9;
+            border-radius: 15px;
+            transition: 0.3s;
+        }
+        
+        .slot-zone.active {
+            background-color: var(--active-slot-color);
+            border-color: #f39c12;
+            animation: pulse 1.5s infinite;
+        }
+        .slot-zone.filled { background: transparent; border-bottom: none; height: auto; animation: none; }
+        
+        /* 圖片設定 */
+        .concept-img {
+            max-height: 150px; 
+            width: auto;
+            max-width: 100%;
+            object-fit: contain;
+            margin-bottom: 15px;
+            border-radius: 15px;
+            pointer-events: none;
+            transition: all 0.3s ease;
+        }
+        .sentence-part .concept-img, .slot-zone .concept-img { height: 90px; margin-bottom: 5px; } 
+
+        .word-img { height: 80px; object-fit: contain; pointer-events: none; transition: all 0.3s ease;}
+        .inline-word { height: 60px; margin: 0 2px; transform: translateY(5px); }
+
+        span { vertical-align: bottom; line-height: 1.2; transition: all 0.3s ease;}
+
+        /* 選項區域 */
+        .options-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 20px; 
+            width: 100%;
+            min-height: 200px;
+        }
+
+        .word-block {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            flex: 1 1 28%; 
+            max-width: 300px; 
+            box-sizing: border-box;
+            background: white;
+            border: 6px solid #34495e;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.15);
+            transition: transform 0.1s, background-color 0.3s;
+        }
+        
+        /* 課文中心句的特大二選一選項 */
+        #core-options-container .word-block {
+            flex: 1 1 45%; 
+            max-width: 450px; 
+            padding: 40px 20px;
+            gap: 15px;
+        }
+        #core-options-container .concept-img { max-height: 250px; } 
+        #core-options-container .word-img { height: 110px; } 
+
+        .word-block:active { transform: scale(0.95); }
+        .word-block.error { background-color: var(--error-color); border-color: #c0392b; animation: shake 0.4s; }
+
+        /* 按鈕 */
+        .controls { display: flex; gap: 30px; margin-top: 30px; flex-wrap: wrap; justify-content: center;}
+        .action-btn { padding: 20px 40px; font-size: 30px; cursor: pointer; border-radius: 60px; border: none; font-weight: bold; color: white; box-shadow: 0 5px 10px rgba(0,0,0,0.2); transition: all 0.2s ease;}
+        .action-btn:active { transform: translateY(3px); box-shadow: none; }
+        .listen-btn { background-color: #27ae60; }
+        .retry-btn { background-color: #e67e22; }
+        .next-btn { background-color: #8e44ad; display: none; }
+
+        /* 開始畫面 & 總結畫面 */
+        #setup-screen { display: flex; flex-direction: column; align-items: center; margin-top: 50px; }
+        .mode-btn { font-size: 45px; padding: 40px 60px; margin: 20px; border-radius: 30px; border: 5px solid #333; background-color: #fff; cursor: pointer; font-weight: bold; }
+        
+        #summary-screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 1200px;}
+        .summary-row { display: flex; align-items: center; justify-content: center; width: 95%; background: white; padding: 25px 30px; border-radius: 25px; border: 5px solid #bdc3c7; margin-bottom: 50px; }
+        .summary-text { font-size: 55px; font-weight: bold; display: flex; align-items: flex-end; flex-wrap: wrap; margin-right: 30px; flex-grow: 1; justify-content: center; }
+        .summary-listen-btn { background-color: #27ae60; width: 90px; height: 90px; font-size: 45px; border-radius: 50%; border: none; color: white; cursor: pointer; flex-shrink: 0; display: flex; justify-content: center; align-items: center; }
+
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(243, 156, 18, 0.7); } 70% { box-shadow: 0 0 0 15px rgba(243, 156, 18, 0); } 100% { box-shadow: 0 0 0 0 rgba(243, 156, 18, 0); } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25%, 75% { transform: translateX(-10px); } 50% { transform: translateX(10px); } }
+    </style>
+</head>
+<body>
+
+    <div class="tab-bar">
+        <button id="tab-btn-core" class="tab-btn active" onclick="switchTab('core')">📖 課文中心句</button>
+        <button id="tab-btn-game" class="tab-btn" onclick="switchTab('game')">🎮 中醫大探究</button>
+    </div>
+
+    <div id="tab-core" class="tab-content active">
+        <div class="question-banner">❓ 提問：你為什麼去了看中醫？</div>
+        <div id="core-sentence-container"></div>
+        <div id="core-options-container" class="options-container"></div>
+        
+        <div class="controls">
+            <button class="action-btn listen-btn" onclick="speakCoreSentence()">🔊 聽一聽全句</button>
+            <button class="action-btn retry-btn" onclick="initCoreTab()">🔄 重做一次</button>
+        </div>
+    </div>
+
+    <div id="tab-game" class="tab-content">
+        <div id="setup-screen">
+            <h1 style="font-size: 45px; color:white;">請選擇遊戲模式</h1>
+            <button class="mode-btn" onclick="startGame('imageText')">🖼️ 圖加字</button>
+            <button class="mode-btn" onclick="startGame('textOnly')">🔤 只有字</button>
+        </div>
+
+        <div id="game-screen" style="display: none; width: 100%; flex-direction: column; align-items: center;">
+            <div id="phase-title" class="phase-indicator"></div>
+            <div id="sentence-container"></div>
+            <div id="options-container" class="options-container"></div>
+            
+            <div class="controls">
+                <button class="action-btn listen-btn" onclick="speakGameSentence()">🔊 聽一聽</button>
+                <button id="game-retry-btn" class="action-btn retry-btn" onclick="resetPhase()">🔄 重做一次</button>
+                <button id="next-btn" class="action-btn next-btn" onclick="nextPhase()">下一頁 ➔</button>
+            </div>
+        </div>
+
+        <div id="summary-screen">
+            <h1 style="font-size: 50px; color: white; margin-bottom: 40px; text-align: center;">🌟 學習總結 🌟</h1>
+            <div id="summary-container" style="width: 100%; display: flex; flex-direction: column; align-items: center;"></div>
+            <button class="action-btn" style="background-color: #3498db; margin-top: 20px;" onclick="location.reload()">🔄 回到主選單</button>
+        </div>
+    </div>
+
+    <script>
+        const wordImgMap = {
+            "中醫": "中醫字.jpg", "望聞問切": "望聞問切字.jpg", "手腕": "手腕字.jpg", "把脈": "把脈字.jpg", "中藥": "中藥字.jpg",
+            "我": "我字.jpg", "生病": "生病字.jpg", "中醫診所": "中醫診所字.jpg"
+        };
+
+        const conceptImgMap = {
+            "中醫": "中醫.jpg", "望聞問切": "望聞問切.png", "手腕": "手腕.png", "把脈": "把脈.jpg", "中藥": "中藥.jpg",
+            "我": "我.jpg", "生病": "生病.webp", "中醫診所": "中醫診所.jpg"
+        };
+
+        function speak(text) {
+            window.speechSynthesis.cancel(); 
+            const msg = new SpeechSynthesisUtterance(text);
+            msg.lang = 'zh-HK'; msg.rate = 0.8;    
+            window.speechSynthesis.speak(msg);
+        }
+
+        function generatePartHTML(item, mode = 'imageText') {
+            let html = "";
+            const hasConcept = mode === 'imageText' && conceptImgMap[item];
+            const hasWordImg = wordImgMap[item];
+
+            if (hasConcept || hasWordImg) {
+                html += `<div class="sentence-part">`;
+                if (hasConcept) html += `<img src="${conceptImgMap[item]}" class="concept-img" onerror="this.style.display='none'">`;
+                if (hasWordImg) html += `<img src="${wordImgMap[item]}" class="word-img inline-word" alt="${item}" onerror="this.style.display='none'; this.outerHTML='<span>${item}</span>';">`;
+                else html += `<span>${item}</span>`;
+                html += `</div>`;
+            } else {
+                html += `<span>${item}</span>`;
+            }
+            return html;
+        }
+
+        // ==========================================
+        // 分頁切換邏輯
+        // ==========================================
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-' + tabId).classList.add('active');
+            document.getElementById('tab-btn-' + tabId).classList.add('active');
+            
+            window.speechSynthesis.cancel();
+            if(tabId === 'core') initCoreTab();
+        }
+
+        // ==========================================
+        // 分頁 1：課文中心句邏輯
+        // ==========================================
+        const coreSentenceTemplate = ["slot0", "因為", "slot1", "，所以去了", "slot2", "看", "slot3", "。"];
+        
+        const coreSteps = [
+            { id: "slot0", expected: "我", options: [{text:"我", img:"我.jpg"}, {text:"中醫診所", img:"中醫診所.jpg"}] },
+            { id: "slot1", expected: "生病", options: [{text:"生病", img:"生病.webp"}, {text:"我", img:"我.jpg"}] },
+            { id: "slot2", expected: "中醫診所", options: [{text:"中醫", img:"中醫.jpg"}, {text:"中醫診所", img:"中醫診所.jpg"}] },
+            { id: "slot3", expected: "中醫", options: [{text:"生病", img:"生病.webp"}, {text:"中醫", img:"中醫.jpg"}] }
+        ];
+        
+        let currentCoreStepIndex = 0;
+        let coreActiveSlot = null;
+
+        function initCoreTab() {
+            currentCoreStepIndex = 0;
+            const container = document.getElementById('core-sentence-container');
+            container.innerHTML = '';
+            
+            coreSentenceTemplate.forEach(item => {
+                if (item.startsWith("slot")) {
+                    const slotZone = document.createElement('div');
+                    slotZone.className = 'slot-zone core-slot';
+                    slotZone.id = item; 
+                    container.appendChild(slotZone);
+                } else {
+                    container.innerHTML += `<span>${item}</span>`;
+                }
+            });
+            loadCoreStep();
+        }
+
+        function loadCoreStep() {
+            const optionsContainer = document.getElementById('core-options-container');
+            optionsContainer.innerHTML = '';
+            
+            document.querySelectorAll('.core-slot').forEach(s => s.classList.remove('active'));
+
+            if (currentCoreStepIndex < coreSteps.length) {
+                const stepData = coreSteps[currentCoreStepIndex];
+                coreActiveSlot = document.getElementById(stepData.id);
+                coreActiveSlot.classList.add('active'); 
+
+                const shuffledOpts = [...stepData.options].sort(() => Math.random() - 0.5);
+                
+                shuffledOpts.forEach(opt => {
+                    const div = document.createElement('div');
+                    div.className = 'word-block';
+                    div.dataset.value = opt.text;
+                    div.dataset.img = opt.img;
+                    div.dataset.expected = stepData.expected;
+                    
+                    div.addEventListener('click', handleCoreOptionClick);
+                    
+                    div.innerHTML = `<img src="${opt.img}" class="concept-img" onerror="this.style.display='none'">`;
+                    div.innerHTML += `<img src="${wordImgMap[opt.text]}" class="word-img" alt="${opt.text}" onerror="this.style.display='none'; this.outerHTML='<span>${opt.text}</span>';">`;
+                    
+                    optionsContainer.appendChild(div);
+                });
+            } else {
+                optionsContainer.innerHTML = `<h2 style="font-size:50px; color:#27ae60;">🎉 句子完成了！</h2>`;
+                speakCoreSentence();
+            }
+        }
+
+        function handleCoreOptionClick(e) {
+            const clickedDiv = e.currentTarget;
+            const clickedData = clickedDiv.dataset.value;
+            const expected = clickedDiv.dataset.expected;
+
+            if (clickedData === expected) {
+                coreActiveSlot.innerHTML = `<img src="${conceptImgMap[clickedData]}" class="concept-img" onerror="this.style.display='none'"><img src="${wordImgMap[clickedData]}" class="word-img inline-word" alt="${clickedData}" onerror="this.style.display='none'; this.outerHTML='<span>${clickedData}</span>';">`;
+                coreActiveSlot.classList.add('filled');
+                coreActiveSlot.dataset.currentValue = clickedData;
+                
+                currentCoreStepIndex++;
+                loadCoreStep(); 
+            } else {
+                clickedDiv.classList.add('error');
+                setTimeout(() => clickedDiv.classList.remove('error'), 400);
+            }
+        }
+
+        function speakCoreSentence() {
+            let text = "";
+            document.getElementById('core-sentence-container').childNodes.forEach(n => {
+                if (n.classList && n.classList.contains('core-slot')) {
+                    text += n.dataset.currentValue || "＿＿";
+                } else if (n.tagName === 'SPAN') {
+                    text += n.innerText;
+                }
+            });
+            speak(text);
+        }
+
+        // ==========================================
+        // 分頁 2：中醫大探究 (原遊戲邏輯)
+        // ==========================================
+        const gameQuestions = [
+            { id: 1, tcm: { template: ["slotTCM", "會", "slot0"], expected: { slotTCM: "中醫", slot0: "望聞問切" } }, full: ["中醫", "會", "望聞問切", "。"], options: [{ text: "中醫", img: "中醫.jpg" }, { text: "望聞問切", img: "望聞問切.png" }] },
+            { id: 2, tcm: { template: ["slotTCM", "會在", "slot0", "slot1"], expected: { slotTCM: "中醫", slot0: "手腕", slot1: "把脈" } }, full: ["中醫", "會在", "手腕", "把脈", "。"], options: [{ text: "中醫", img: "中醫.jpg" }, { text: "手腕", img: "手腕.png" }, { text: "把脈", img: "把脈.jpg" }] },
+            { id: 3, tcm: { template: ["看", "slotTCM", "要吃", "slot0"], expected: { slotTCM: "中醫", slot0: "中藥" } }, full: ["看", "中醫", "要吃", "中藥", "。"], options: [{ text: "中醫", img: "中醫.jpg" }, { text: "中藥", img: "中藥.jpg" }] }
+        ];
+
+        let gameMode = 'imageText';
+        let qIdx = 0; let phase = 1; let gameActiveSlot = null;
+
+        function startGame(mode) {
+            gameMode = mode;
+            document.getElementById('setup-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'flex';
+            loadPhase();
+        }
+
+        function loadPhase() {
+            const q = gameQuestions[qIdx];
+            const container = document.getElementById('sentence-container');
+            const optionsArea = document.getElementById('options-container');
+            const title = document.getElementById('phase-title');
+            const nextBtn = document.getElementById('next-btn');
+            const retryBtn = document.getElementById('game-retry-btn');
+            
+            container.innerHTML = ''; optionsArea.innerHTML = '';
+            nextBtn.style.display = 'none'; retryBtn.style.display = 'block';
+
+            if (phase === 1) {
+                // 步驟一：移除放大效果
+                container.classList.remove('enlarged-sentence');
+                title.innerText = "步驟 1：點選字詞排句子";
+                
+                q.tcm.template.forEach(item => {
+                    if (item.startsWith("slot")) {
+                        const slotZone = document.createElement('div');
+                        slotZone.className = 'slot-zone game-slot';
+                        slotZone.dataset.expected = JSON.stringify(q.tcm.expected[item]); 
+                        container.appendChild(slotZone);
+                    } else {
+                        container.innerHTML += generatePartHTML(item, gameMode);
+                    }
+                });
+                optionsArea.style.display = 'flex';
+                
+                [...q.options].sort(() => Math.random() - 0.5).forEach(opt => {
+                    const div = document.createElement('div');
+                    div.className = 'word-block';
+                    div.dataset.value = opt.text; div.dataset.img = opt.img;
+                    div.addEventListener('click', handleGameOptionClick);
+                    if (gameMode === 'imageText') div.innerHTML = `<img src="${opt.img}" class="concept-img" onerror="this.style.display='none'">`;
+                    div.innerHTML += `<img src="${wordImgMap[opt.text]}" class="word-img" alt="${opt.text}" onerror="this.style.display='none'; this.outerHTML='<span>${opt.text}</span>';">`;
+                    optionsArea.appendChild(div);
+                });
+                updateGameActiveSlot();
+            } else {
+                // 步驟二：加入放大效果
+                container.classList.add('enlarged-sentence');
+                title.innerText = "步驟 2：全句練習";
+                
+                q.full.forEach(part => container.innerHTML += generatePartHTML(part, gameMode));
+                optionsArea.style.display = 'none'; retryBtn.style.display = 'none'; nextBtn.style.display = 'block';
+                nextBtn.innerText = qIdx === gameQuestions.length - 1 ? "完成遊戲 🎉" : "下一題 ➔";
+            }
+        }
+
+        function updateGameActiveSlot() {
+            const slots = document.querySelectorAll('.game-slot:not(.filled)');
+            document.querySelectorAll('.game-slot').forEach(s => s.classList.remove('active'));
+            if (slots.length > 0) {
+                gameActiveSlot = slots[0]; gameActiveSlot.classList.add('active');
+            } else {
+                gameActiveSlot = null;
+                document.getElementById('next-btn').style.display = 'block';
+                speakGameSentence();
+            }
+        }
+
+        function handleGameOptionClick(e) {
+            if (!gameActiveSlot) return; 
+            const clickedDiv = e.currentTarget; const clickedData = clickedDiv.dataset.value;
+            const clickedImg = clickedDiv.dataset.img; const wordImg = wordImgMap[clickedData]; 
+            const expected = JSON.parse(gameActiveSlot.dataset.expected);
+            const isMatch = Array.isArray(expected) ? expected.includes(clickedData) : expected === clickedData;
+
+            if (isMatch) {
+                if (gameMode === 'imageText') gameActiveSlot.innerHTML = `<img src="${clickedImg}" class="concept-img" onerror="this.style.display='none'"><img src="${wordImg}" class="word-img inline-word" alt="${clickedData}" onerror="this.style.display='none'; this.outerHTML='<span>${clickedData}</span>';">`;
+                else gameActiveSlot.innerHTML = `<img src="${wordImg}" class="word-img inline-word" alt="${clickedData}" onerror="this.style.display='none'; this.outerHTML='<span>${clickedData}</span>';">`;
+                
+                gameActiveSlot.classList.add('filled'); gameActiveSlot.dataset.currentValue = clickedData;
+                clickedDiv.style.visibility = 'hidden'; updateGameActiveSlot();
+            } else {
+                clickedDiv.classList.add('error'); setTimeout(() => clickedDiv.classList.remove('error'), 400);
+            }
+        }
+
+        function resetPhase() { loadPhase(); }
+
+        function nextPhase() {
+            if (phase < 2) { phase++; loadPhase(); } 
+            else {
+                qIdx++; phase = 1;
+                if (qIdx >= gameQuestions.length) showSummaryScreen(); else loadPhase();
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function speakGameSentence() {
+            let text = "";
+            document.getElementById('sentence-container').querySelectorAll('.sentence-part, .game-slot, span').forEach(n => {
+                if (n.classList && n.classList.contains('game-slot')) text += n.dataset.currentValue || "＿＿";
+                else if (n.classList && n.classList.contains('sentence-part')) { const img = n.querySelector('.word-img'); if(img) text += img.alt; }
+                else if (n.tagName === 'SPAN') text += n.innerText;
+            });
+            speak(text);
+        }
+
+        function showSummaryScreen() {
+            document.getElementById('game-screen').style.display = 'none';
+            document.getElementById('summary-screen').style.display = 'flex';
+            window.scrollTo({ top: 0, behavior: 'smooth' }); 
+            const summaryContainer = document.getElementById('summary-container');
+            summaryContainer.innerHTML = '';
+
+            gameQuestions.forEach(q => {
+                const row = document.createElement('div'); row.className = 'summary-row';
+                const textDiv = document.createElement('div'); textDiv.className = 'summary-text';
+                let sentenceTextForAudio = ""; 
+                q.full.forEach(part => { sentenceTextForAudio += part; textDiv.innerHTML += generatePartHTML(part, gameMode); });
+                
+                const btn = document.createElement('button'); btn.className = 'summary-listen-btn'; btn.innerHTML = '🔊';
+                btn.onclick = () => speak(sentenceTextForAudio);
+                
+                row.appendChild(textDiv); row.appendChild(btn); summaryContainer.appendChild(row);
+            });
+        }
+
+        // 初始化載入第一個分頁
+        window.onload = () => { initCoreTab(); };
+    </script>
+</body>
+</html>
